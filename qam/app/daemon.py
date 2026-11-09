@@ -2,6 +2,15 @@
 
 from __future__ import annotations
 
+import os
+
+# qam only draws a small, flat 2D menu.  GTK's default Vulkan renderer loads
+# the Vulkan compiler stack and every installed ICD; on hybrid-GPU systems that
+# alone can account for hundreds of megabytes.  Cairo handles this small 2D
+# workload without loading a GPU compiler at all.  Honour an explicit user
+# choice made before qam starts.
+os.environ.setdefault("GSK_RENDERER", "cairo")
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -108,7 +117,6 @@ class Daemon(Adw.Application):
         style.set_color_scheme(Adw.ColorScheme.DEFAULT)
         self._sync_theme(style)
         style.connect("notify::dark", self._sync_theme)
-        self.window = Overlay(self, self)
 
     def do_activate(self):
         # Plain activation (no action) also opens the wheel, so `qam` on its own
@@ -121,8 +129,9 @@ class Daemon(Adw.Application):
 
     # ------------------------------------------------------------------- wheel
     def show_wheel(self, wheel_id: str | None = None):
-        if self.window:
-            self.window.open_wheel(wheel_id)
+        if self.window is None:
+            self.window = Overlay(self, self)
+        self.window.open_wheel(wheel_id)
 
     def toggle_wheel(self):
         """What the hotkey calls: open the wheel, or close it if it is up."""
@@ -137,6 +146,14 @@ class Daemon(Adw.Application):
         self.editing.close()
         if self.window:
             self.window.close_wheel()
+
+    def release_window(self, window: Overlay) -> None:
+        """Discard a closed overlay and its screen-sized render buffers."""
+        if self.window is not window:
+            return
+        self.editing.close()
+        self.window = None
+        window.destroy()
 
     # ----------------------------------------------------- overlay callbacks
     def activate(self, item: Item):

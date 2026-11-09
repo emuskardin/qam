@@ -22,6 +22,9 @@ from .. import APP_ID  # noqa: E402
 from ..core.model import Config, Item, Wheel  # noqa: E402
 
 
+_TRANSPARENT_PROVIDER = None
+
+
 class WheelView(Gtk.Widget):
     """Draws the current wheel. All state comes from the callable it is given."""
 
@@ -284,13 +287,20 @@ class Overlay(Gtk.ApplicationWindow):
 
     # ---------------------------------------------------------------- plumbing
     def _make_transparent(self):
-        provider = Gtk.CssProvider()
-        provider.load_from_string(
-            "window.qam, window.qam > * { background: none; background-color: transparent; }"
-        )
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
+        # Overlay windows are short-lived so their large render surfaces can be
+        # released after use.  Keep the display-wide CSS provider singleton;
+        # adding one for every new window would itself become a slow leak.
+        global _TRANSPARENT_PROVIDER
+        if _TRANSPARENT_PROVIDER is None:
+            _TRANSPARENT_PROVIDER = Gtk.CssProvider()
+            _TRANSPARENT_PROVIDER.load_from_string(
+                "window.qam, window.qam > * { "
+                "background: none; background-color: transparent; }"
+            )
+            Gtk.StyleContext.add_provider_for_display(
+                Gdk.Display.get_default(), _TRANSPARENT_PROVIDER,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+            )
         self.add_css_class("qam")
 
     def _install_controllers(self):
@@ -447,6 +457,10 @@ class Overlay(Gtk.ApplicationWindow):
             self._tick_id = None
             if self.progress == 0.0:
                 self.set_visible(False)
+                if self._flash_source is not None:
+                    GLib.source_remove(self._flash_source)
+                    self._flash_source = None
+                self.controller.release_window(self)
             return GLib.SOURCE_REMOVE
         return GLib.SOURCE_CONTINUE
 
