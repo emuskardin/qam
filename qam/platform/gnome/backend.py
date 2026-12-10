@@ -35,8 +35,8 @@ class GnomePlatform:
     def uninstall_service(self) -> str:
         return service.uninstall()
 
-    def install_desktop_entry(self, executable: list[str], source_root: str | None = None) -> str:
-        return appicon.install(executable, source_root)
+    def install_desktop_entry(self, source_root: str | None = None) -> str:
+        return appicon.install(source_root)
 
     def uninstall_desktop_entry(self) -> str:
         return appicon.uninstall()

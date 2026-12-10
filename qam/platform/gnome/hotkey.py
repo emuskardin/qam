@@ -17,11 +17,11 @@ CUSTOM_BASE = f"/{MEDIA_KEYS.replace('.', '/')}/custom-keybindings/"
 BINDING_NAME = "qam quick access menu"
 
 
-def activation_command() -> str:
-    """The command GNOME runs when the hotkey is pressed.
+def activation_command(action: str = "toggle") -> str:
+    """The command that asks the resident daemon to run `action`.
 
-    It toggles rather than shows, so the same key that opens the wheel closes
-    it again - pressing it twice must never leave the overlay stuck open.
+    The hotkey toggles rather than shows, so the same key that opens the wheel
+    closes it again - pressing it twice must never leave the overlay stuck open.
 
     Deliberately `gdbus` and not a `qam` client: gdbus is a small C binary that
     hands the request to the resident daemon in a few milliseconds, where
@@ -29,7 +29,7 @@ def activation_command() -> str:
     """
     return (
         f"gdbus call --session --dest {APP_ID} --object-path {OBJECT_PATH} "
-        f"--method org.freedesktop.Application.ActivateAction toggle [] {{}}"
+        f"--method org.freedesktop.Application.ActivateAction {action} [] {{}}"
     )
 
 

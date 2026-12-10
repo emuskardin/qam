@@ -11,8 +11,8 @@ from qam.platform.gnome import appicon
 
 
 class DesktopEntry(unittest.TestCase):
-    def entry(self, source_root=None) -> dict[str, str]:
-        text = appicon.desktop_text(["/usr/bin/qam", "show"], source_root)
+    def entry(self) -> dict[str, str]:
+        text = appicon.desktop_text()
         self.assertTrue(text.startswith("[Desktop Entry]\n"))
         return dict(
             line.split("=", 1)
@@ -27,11 +27,15 @@ class DesktopEntry(unittest.TestCase):
         self.assertEqual(appicon.desktop_path().name, f"{APP_ID}.desktop")
 
     def test_launching_the_entry_opens_the_wheel(self):
-        self.assertEqual(self.entry()["Exec"], "/usr/bin/qam show")
+        exec_line = self.entry()["Exec"]
+        self.assertTrue(exec_line.startswith("gdbus call "))
+        self.assertIn(f"--dest {APP_ID} ", exec_line)
+        self.assertIn("ActivateAction show ", exec_line)
 
-    def test_a_source_checkout_gets_a_working_directory(self):
-        self.assertEqual(self.entry("/src/qam")["Path"], "/src/qam")
-        self.assertNotIn("Path", self.entry())
+    def test_the_entry_never_launches_python(self):
+        # Process monitors match processes to apps by the Exec binary, and a
+        # python3 Exec made every Python process on the machine count as qam.
+        self.assertNotIn("python", self.entry()["Exec"])
 
     def test_the_icon_is_installed_where_the_icon_theme_looks(self):
         path = appicon.icon_path()
@@ -44,7 +48,7 @@ class DesktopEntry(unittest.TestCase):
             (root / "source" / "assets").mkdir(parents=True)
             (root / "source" / "assets" / "icon.png").write_bytes(b"png")
             with mock.patch.dict("os.environ", {"XDG_DATA_HOME": str(root / "data")}):
-                appicon.install(["/usr/bin/qam", "show"], str(root / "source"))
+                appicon.install(str(root / "source"))
                 self.assertTrue(appicon.desktop_path().is_file())
                 self.assertEqual(appicon.icon_path().read_bytes(), b"png")
                 self.assertTrue(appicon.status()[0])

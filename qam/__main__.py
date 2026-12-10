@@ -94,7 +94,7 @@ def cmd_install(args) -> int:
 
     argv, source_root = _daemon_argv()
     print(f"service   {platform.install_service(argv, source_root)}")
-    print(f"icon      {platform.install_desktop_entry([*argv[:-1], 'show'], source_root)}")
+    print(f"icon      {platform.install_desktop_entry(source_root)}")
     print(f"hotkey    {platform.install_hotkey(hotkey)}")
     print()
     print(f"Press {hotkey.replace('<', '').replace('>', '+')} to open the wheel.")
